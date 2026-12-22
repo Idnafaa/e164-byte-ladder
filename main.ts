@@ -19,16 +19,20 @@
 const fs = require('fs');
 const T2 = new Int32Array(100);
 const T3 = new Int32Array(1000);
-for (const [code, info] of [
-  [20,34560],[27,33280],[30,1024],[31,33280],[32,33536],[33,33280],[34,512],
-  [39,4032],[40,33280],[41,33280],[44,34304],[45,256],[46,33664],[47,256],
-  [48,512],[49,36800],[51,33536],[52,1024],[55,35840],[56,512],[60,34560],
-  [61,33280],[64,34560],[65,256],[66,33536],[81,34304],[82,34560],[84,34304],
-  [86,35840],[90,33792],[91,33792],[92,34304],[94,33280],
-  [212,33280],[234,34048],[254,33280],[351,512],[353,33664],[380,33280],
-  [420,512],[852,256],[886,33536],[966,33280],[971,33536],[972,33536],
-]) (code < 100 ? T2 : T3)[code] = info;
-const INV = Buffer.from('INVALID\n');
+// Flat code/info pairs: one array, no per-entry subarray allocation at startup.
+const PAIRS = [
+  20,34560, 27,33280, 30,1024, 31,33280, 32,33536, 33,33280, 34,512,
+  39,4032, 40,33280, 41,33280, 44,34304, 45,256, 46,33664, 47,256,
+  48,512, 49,36800, 51,33536, 52,1024, 55,35840, 56,512, 60,34560,
+  61,33280, 64,34560, 65,256, 66,33536, 81,34304, 82,34560, 84,34304,
+  86,35840, 90,33792, 91,33792, 92,34304, 94,33280,
+  212,33280, 234,34048, 254,33280, 351,512, 353,33664, 380,33280,
+  420,512, 852,256, 886,33536, 966,33280, 971,33536, 972,33536,
+];
+for (let k = 0; k < PAIRS.length; k += 2) {
+  const code = PAIRS[k];
+  (code < 100 ? T2 : T3)[code] = PAIRS[k + 1];
+}
 
 const name = fs.readdirSync('/input')[0];
 const buf = fs.readFileSync('/input/' + name);
@@ -74,12 +78,18 @@ while (pos < n) {
   }
   pos = i + 1;
   if (op + 24 > out.length) { const b = Buffer.allocUnsafe(out.length * 2 + 65536); out.copy(b); out = b; }
-  if (bad || dn === 0 || dn > 20) { out.set(INV, op); op += 8; continue; }
+  if (bad || dn === 0 || dn > 20) {
+    out[op++]=73;out[op++]=78;out[op++]=86;out[op++]=65;out[op++]=76;out[op++]=73;out[op++]=68;out[op++]=10;
+    continue;
+  }
   let s = 0; // index in dig where the calling code starts
   if (!plus) {
     if (dig[0] === 0 && dig[1] === 0) s = 2;                             // 00 prefix
     else if (dig[0] === 0 && dig[1] === 1 && dig[2] === 1) s = 3;        // 011 prefix
-    else if (dig[0] === 0) { out.set(INV, op); op += 8; continue; }      // bare trunk
+    else if (dig[0] === 0) {                                            // bare trunk
+      out[op++]=73;out[op++]=78;out[op++]=86;out[op++]=65;out[op++]=76;out[op++]=73;out[op++]=68;out[op++]=10;
+      continue;
+    }
     else if (dn === 10 && dig[0] >= 2) {                                 // North American
       out[op++] = 43; out[op++] = 49;
       for (let k = 0; k < 10; k++) out[op++] = dig[k] + 48;
@@ -100,13 +110,17 @@ while (pos < n) {
       if (info) { clen = 3; code = c3; }
     }
   }
-  if (!clen) { out.set(INV, op); op += 8; continue; }
+  if (!clen) {
+    out[op++]=73;out[op++]=78;out[op++]=86;out[op++]=65;out[op++]=76;out[op++]=73;out[op++]=68;out[op++]=10;
+    continue;
+  }
   let ns = s + clen;                                                     // national start
   if ((info & 32768) && dig[ns] === 0) ns++;                             // trunk drop
   const nlen = dn - ns;
   if (nlen < 6 || nlen > 11 || !(info & (1 << nlen)) ||
       (dig[ns] === 0 && code !== 39) || (code === 1 && dig[ns] < 2)) {
-    out.set(INV, op); op += 8; continue;
+    out[op++]=73;out[op++]=78;out[op++]=86;out[op++]=65;out[op++]=76;out[op++]=73;out[op++]=68;out[op++]=10;
+    continue;
   }
   out[op++] = 43;
   for (let k = s; k < s + clen; k++) out[op++] = dig[k] + 48;
